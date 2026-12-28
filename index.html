@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#061326">
+<title>JARVIS 1.0</title>
+<style>
+:root{color-scheme:dark;--cyan:#42d9ff;--blue:#168bff;--muted:#8aa9c5}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 38%,#10385b 0,#07182c 42%,#030914 100%);color:#e8f7ff;font-family:Arial,Helvetica,sans-serif;display:flex;justify-content:center}
+main{width:min(100%,680px);min-height:100vh;padding:22px 18px 28px;display:flex;flex-direction:column;align-items:center}
+header{width:100%;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1b5574;padding:5px 2px 15px}
+.brand{letter-spacing:.28em;font-size:17px;color:var(--cyan);font-weight:700}
+.version{font-size:11px;color:var(--muted);letter-spacing:.12em}
+.status{margin-top:24px;color:var(--cyan);font-size:12px;letter-spacing:.2em;text-transform:uppercase}
+.core-wrap{position:relative;width:250px;height:250px;margin:22px auto 16px;display:grid;place-items:center}
+.ring,.ring:before,.ring:after{position:absolute;border-radius:50%;content:""}
+.ring{inset:7px;border:1px solid #2ebfe9;box-shadow:0 0 20px #168bff55,inset 0 0 24px #168bff22;animation:spin 18s linear infinite}
+.ring:before{inset:13px;border:1px dashed #43d9ff99}
+.ring:after{inset:28px;border:1px solid #168bff88}
+.core{width:132px;height:132px;border-radius:50%;border:1px solid #70eaff;background:radial-gradient(circle at 50% 42%,#3ccfff 0,#1474b9 22%,#082a50 58%,#041426 76%);box-shadow:0 0 28px #19bfff99,0 0 70px #168bff55;display:grid;place-items:center}
+.core span{font-size:35px;font-weight:300;letter-spacing:.06em;color:#e8fbff;text-shadow:0 0 14px #fff}
+.listening .core{animation:pulse 1.3s ease-in-out infinite}
+.listening .ring{box-shadow:0 0 32px #42d9ff99,inset 0 0 35px #168bff44}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{50%{transform:scale(1.07);box-shadow:0 0 55px #42d9ff}}
+button{border:1px solid #43d9ff;background:linear-gradient(180deg,#0d4c75,#09233d);color:#eafaff;border-radius:30px;padding:15px 25px;font-size:15px;font-weight:700;letter-spacing:.08em;box-shadow:0 0 18px #168bff44;cursor:pointer;min-width:210px}
+button:active{transform:scale(.98)}
+button.stop{border-color:#ff9a9a;background:#48202b}
+.hint{font-size:12px;color:var(--muted);text-align:center;line-height:1.5;margin:13px 0 20px;max-width:330px}
+.panel{width:100%;border:1px solid #1b5574;background:#06182acc;border-radius:15px;padding:14px 15px;margin-top:10px}
+.panel h2{font-size:11px;letter-spacing:.18em;color:var(--cyan);font-weight:600;margin:0 0 10px}
+#transcript,#reply{font-size:15px;line-height:1.5;min-height:24px;overflow-wrap:anywhere}
+#reply{color:#d5efff}
+.log{max-height:170px;overflow:auto}
+.entry{padding:9px 0;border-top:1px solid #17415a;font-size:13px;line-height:1.45}
+.entry b{color:var(--cyan);font-size:10px;letter-spacing:.1em;display:block;margin-bottom:3px}
+footer{margin-top:auto;padding-top:20px;color:#63839f;font-size:10px;letter-spacing:.12em;text-align:center}
+.small{font-size:11px;color:var(--muted);margin-top:12px;text-align:center}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand">J.A.R.V.I.S.</div><div class="version">PROTÓTIPO 1.0</div></header>
+<div id="status" class="status">SISTEMA EM ESPERA</div>
+<div id="coreWrap" class="core-wrap"><div class="ring"></div><div class="core"><span>J</span></div></div>
+<button id="listen">INICIAR CONVERSA</button>
+<div class="hint">Toque para falar. Ao terminar sua frase, aguarde o processamento e a resposta por voz.</div>
+<section class="panel">
+<h2>ENTRADA DE VOZ</h2><div id="transcript">Aguardando comando...</div>
+</section>
+<section class="panel">
+<h2>RESPOSTA DO JARVIS</h2><div id="reply">Olá. Sistemas inicializados. Estou pronto para seu primeiro comando.</div>
+</section>
+<section class="panel">
+<h2>REGISTRO DA SESSÃO</h2><div id="log" class="log"><div class="entry"><b>JARVIS</b>Protótipo iniciado. Diga “que horas são”, “que dia é hoje” ou “ajuda”.</div></div>
+</section>
+<div class="small">Nesta versão: reconhecimento de voz e respostas básicas no próprio aparelho.</div>
+<footer>JARVIS • INTERFACE EXPERIMENTAL</footer>
+</main>
+<script>
+(function(){
+ const status=document.getElementById('status'), btn=document.getElementById('listen'), transcript=document.getElementById('transcript'), reply=document.getElementById('reply'), log=document.getElementById('log'), wrap=document.getElementById('coreWrap');
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ let recognition=null, busy=false;
+ function add(who,msg){const d=document.createElement('div');d.className='entry';const b=document.createElement('b');b.textContent=who;const s=document.createElement('span');s.textContent=msg;d.appendChild(b);d.appendChild(s);log.prepend(d);}
+ function speak(text){reply.textContent=text; if(!('speechSynthesis' in window)){add('JARVIS',text);return;} window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='pt-BR';u.rate=.96;u.pitch=.88;u.onend=()=>{status.textContent='SISTEMA EM ESPERA';busy=false;btn.textContent='INICIAR CONVERSA';btn.classList.remove('stop');};window.speechSynthesis.speak(u);add('JARVIS',text);}
+ function answer(raw){const q=raw.toLowerCase().trim();let a;
+  if(/que horas|horário|hora agora/.test(q)){a='Agora são '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'.';}
+  else if(/que dia|data de hoje|data é hoje/.test(q)){a='Hoje é '+new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'.';}
+  else if(/seu nome|quem é você/.test(q)){a='Sou o Jarvis, seu assistente experimental. Ainda estou aprendendo novas funções.';}
+  else if(/ajuda|o que você faz|comandos/.test(q)){a='Por enquanto posso informar as horas, a data e explicar que sou o Jarvis. Na próxima etapa vamos conectar a inteligência artificial.';}
+  else if(/olá|oi|bom dia|boa tarde|boa noite/.test(q)){a='Olá! Estou ouvindo. Ainda não estou conectado a uma inteligência artificial completa, mas já consigo reconhecer sua voz.';}
+  else {a='Entendi: '+raw+'. O reconhecimento de voz funcionou. Ainda preciso ser conectado à inteligência artificial para responder perguntas abertas.';}
+  speak(a);
+ }
+ function start(){
+  if(!SR){status.textContent='RECONHECIMENTO INDISPONÍVEL';reply.textContent='Este navegador não disponibilizou o reconhecimento de voz. Experimente atualizar o Chrome ou testar outro navegador compatível.';return;}
+  if(busy){try{recognition.stop();}catch(e){}return;}
+  recognition=new SR();recognition.lang='pt-BR';recognition.continuous=false;recognition.interimResults=false;recognition.maxAlternatives=1;
+  recognition.onstart=()=>{busy=true;status.textContent='OUVINDO VOCÊ';wrap.classList.add('listening');btn.textContent='PARAR';btn.classList.add('stop');transcript.textContent='Estou ouvindo...';};
+  recognition.onresult=(e)=>{const text=e.results[0][0].transcript;transcript.textContent=text;add('VOCÊ',text);wrap.classList.remove('listening');status.textContent='PROCESSANDO';answer(text);};
+  recognition.onerror=(e)=>{wrap.classList.remove('listening');busy=false;status.textContent='ERRO NO MICROFONE';btn.textContent='TENTAR NOVAMENTE';btn.classList.remove('stop');reply.textContent='Não consegui reconhecer a fala ('+e.error+'). Verifique a permissão do microfone e tente novamente.';};
+  recognition.onend=()=>{wrap.classList.remove('listening');if(!window.speechSynthesis.speaking){busy=false;status.textContent='SISTEMA EM ESPERA';btn.textContent='INICIAR CONVERSA';btn.classList.remove('stop');}};
+  try{recognition.start();}catch(e){busy=false;status.textContent='AGUARDANDO';}
+ }
+ btn.addEventListener('click',start);
+ if(!SR){status.textContent='VERIFICANDO MICROFONE';}
+})();
+</script>
+</body>
+</html>
