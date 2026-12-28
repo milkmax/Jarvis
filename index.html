@@ -66,15 +66,39 @@ footer{margin-top:auto;padding-top:20px;color:#63839f;font-size:10px;letter-spac
  let recognition=null, busy=false;
  function add(who,msg){const d=document.createElement('div');d.className='entry';const b=document.createElement('b');b.textContent=who;const s=document.createElement('span');s.textContent=msg;d.appendChild(b);d.appendChild(s);log.prepend(d);}
  function speak(text){reply.textContent=text; if(!('speechSynthesis' in window)){add('JARVIS',text);return;} window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='pt-BR';u.rate=.96;u.pitch=.88;u.onend=()=>{status.textContent='SISTEMA EM ESPERA';busy=false;btn.textContent='INICIAR CONVERSA';btn.classList.remove('stop');};window.speechSynthesis.speak(u);add('JARVIS',text);}
- function answer(raw){const q=raw.toLowerCase().trim();let a;
-  if(/que horas|horário|hora agora/.test(q)){a='Agora são '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'.';}
-  else if(/que dia|data de hoje|data é hoje/.test(q)){a='Hoje é '+new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'.';}
-  else if(/seu nome|quem é você/.test(q)){a='Sou o Jarvis, seu assistente experimental. Ainda estou aprendendo novas funções.';}
-  else if(/ajuda|o que você faz|comandos/.test(q)){a='Por enquanto posso informar as horas, a data e explicar que sou o Jarvis. Na próxima etapa vamos conectar a inteligência artificial.';}
-  else if(/olá|oi|bom dia|boa tarde|boa noite/.test(q)){a='Olá! Estou ouvindo. Ainda não estou conectado a uma inteligência artificial completa, mas já consigo reconhecer sua voz.';}
-  else {a='Entendi: '+raw+'. O reconhecimento de voz funcionou. Ainda preciso ser conectado à inteligência artificial para responder perguntas abertas.';}
-  speak(a);
- }
+ async function answer(raw) {
+  const q = raw.trim();
+  if (!q) return;
+
+  try {
+    speak("Só um instante, estou consultando.");
+
+    const response = await fetch(
+      "https://jarvis-ai.milkmax1.workers.dev/",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          message: q
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Falha na comunicação.");
+    }
+
+    speak(data.answer || "Não consegui obter uma resposta.");
+
+  } catch (error) {
+    console.error("Erro JARVIS:", error);
+    speak("Não consegui me conectar à inteligência artificial. Verifique sua conexão.");
+  }
+}
  function start(){
   if(!SR){status.textContent='RECONHECIMENTO INDISPONÍVEL';reply.textContent='Este navegador não disponibilizou o reconhecimento de voz. Experimente atualizar o Chrome ou testar outro navegador compatível.';return;}
   if(busy){try{recognition.stop();}catch(e){}return;}
